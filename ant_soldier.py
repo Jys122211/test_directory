@@ -12,5 +12,5 @@ def theft_max_food(food_warehouse,food_count):
 if __name__ == '__main__':
     food_count = int(input())
     food_warehouse = list(map(int,input().split()))
-
+    food_count
     print(theft_max_food(food_warehouse,food_count))
