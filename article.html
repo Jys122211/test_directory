@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NanoAI RT</title>
+  
+  <style>
+.container {
+  background-color: #ffffff;
+  text-align: left;
+  padding: 16px;
+  border-radius: 8px;
+}
+
+.msg
+{
+    padding: 5px; 
+    background-color: #eee;
+}
+
+.msgUsr
+{
+    padding: 5px; 
+    background-color: #e4eefd;
+}
+    
+.curMsg
+{
+    padding: 5px; 
+    background-color: #e6ffd9;
+}
+
+
+
+h1 {
+    margin: 5px;
+    font-size: 20px;
+}
+
+</style>
+
+</head>
+<body>
+    
+  <H1>Let's talk!</H1>
+  <div class="container">
+
+    <div class="messages"></div>
+    
+    <div class="curMsg"></div>    
+    
+    
+
+  </div>
+  
+  
+
+<script>
+async function init() {
+  // Get an ephemeral key from your server - see server code below
+  const EPHEMERAL_KEY = "sk-proj-3aujXvdSAEUxJd4U3EEiQabPDBLgMUCT5V4UyK01UvI8ptR-YKuHlkxiq3OG0MA";
+
+  // Create a peer connection
+  const pc = new RTCPeerConnection();
+
+  // Set up to play remote audio from the model
+  const audioEl = document.createElement("audio");
+  audioEl.autoplay = true;
+  pc.ontrack = e => audioEl.srcObject = e.streams[0];
+
+  // Add local audio track for microphone input in the browser
+  const ms = await navigator.mediaDevices.getUserMedia({
+    audio: true
+  });
+  pc.addTrack(ms.getTracks()[0]);
+
+  // Set up data channel for sending and receiving events
+  const dc = pc.createDataChannel("oai-events");
+
+  
+  dc.addEventListener("message", (e) => {
+    // Realtime server events appear here!
+    console.log(e.data);
+    handleResponse(e);
+  });
+
+  // Start the session using the Session Description Protocol (SDP)
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+
+
+  
+
+  
+  const baseUrl = "https://api.openai.com/v1/realtime";
+  const model = "gpt-4o-realtime-preview-2024-12-17";
+  const sdpResponse = await fetch(`${baseUrl}?model=${model}`, {
+    method: "POST",
+    body: offer.sdp,
+    headers: {
+      Authorization: `Bearer ${EPHEMERAL_KEY}`,
+      "Content-Type": "application/sdp"
+    },
+  });
+
+  const answer = {
+    type: "answer",
+    sdp: await sdpResponse.text(),
+  };
+  await pc.setRemoteDescription(answer);
+}
+
+
+function handleResponse(e)
+{
+    
+
+    var obj = JSON.parse(e.data);
+    
+
+    if ( obj.type == 'conversation.item.delta')
+    {
+        document.querySelector('.curMsg').innerHTML += obj.delta;
+        document.querySelector('.messages').innerHTML += "<div class='msgUsr'>User: " + obj.item.input_audio_transcription.transcript + "</div><br/>";
+    }
+  
+
+    if ( obj.type == 'response.audio_transcript.delta')
+    {
+       
+      document.querySelector('.curMsg').innerHTML += obj.delta;
+     
+    }
+
+    if ( obj.type == 'response.audio_transcript.done')
+    {
+        document.querySelector('.curMsg').innerHTML = "";
+        document.querySelector('.messages').innerHTML += "<div class='msg'>AI: " + obj.transcript + "</div><br/>";
+        
+        //add a line break after a sentence
+        //document.querySelector('.messages').innerHTML += "<br/>";
+
+    }
+
+
+  
+
+  if ( obj.type == "conversation.item.input_audio_transcription.completed")
+    {
+        document.querySelector('.curMsg').innerHTML = "";
+        document.querySelector('.messages').innerHTML += "<div class='msgUsr'>User: " + obj.transcript + "</div><br/>";
+        
+        //add a line break after a sentence
+        //document.querySelector('.messages').innerHTML += "<br/>";
+        const userTranscript = obj.transcript;
+        const n8nWebhookUrl = "https://westminster-send-domains-textbooks.trycloudflare.com/webhook-test/realtime-ai"
+
+        /*
+        const responseCreateEvent = {
+                type: "response.create",
+                response: {
+                    modalities: ["audio", "text"] // AI가 음성 및 텍스트 응답을 하도록 요청
+                }
+            };
+
+        
+        fetch(n8nWebhookUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                event_type: 'user_transcript_completed',
+                transcript: userTranscript,
+                timestamp: new Date().toISOString()
+            })
+        })
+        .then(response => {
+            console.log('Webhook 호출 성공', response);
+            // n8n에서 응답이 있다면 여기서 처리 가능
+        })
+        .catch(error => {
+            console.error('Webhook 호출 오류:', error);
+        });*/
+    }
+    
+    
+  
+    
+}
+
+init();
+
+
+
+
+
+</script>
+
+
+
+
+  
+</body>
+</html>
